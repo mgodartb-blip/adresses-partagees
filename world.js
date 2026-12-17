@@ -1611,25 +1611,45 @@ function create(opts){
       if(!DOGS[k]||pets.some(function(c){return c.key===k;}))return;
       var a=makeDog(DOGS[k]);a.group.remove(a.lamp);scene.add(a.group);
       var ang=P.h+Math.PI+(pets.length%2?1:-1)*.8,d=3+pets.length*.4;
-      var c={key:k,a:a,x:P.x+Math.sin(ang)*d,z:P.z+Math.cos(ang)*d,h:P.h,phase:0,idle:0,off:Math.random()*6,go:false,
+      var c={key:k,a:a,x:P.x+Math.sin(ang)*d,z:P.z+Math.cos(ang)*d,h:P.h,phase:0,idle:0,off:Math.random()*6,wait:Math.random()*3,goal:null,landOn:null,
         pose:{pitch:0,drop:0,hind:0,tuck:0,tilt:0,nod:0,eye:1,scr:0},mh:2.2,ms:0};
       pets.push(c);
     });
   }
-  function stepPets(dt,t){
-    var n=pets.length;
-    pets.forEach(function(c,i){
-      var ang=P.h+Math.PI+(i-(n-1)/2)*.95,dist=3+(i%2)*.7;
-      var tx=P.x+Math.sin(ang)*dist,tz=P.z+Math.cos(ang)*dist;
-      if(c.a.moth){tx+=Math.sin(t*.7+i*2)*1.6;tz+=Math.cos(t*.55+i)*1.6;}
-      var ex=tx-c.x,ez=tz-c.z,dd=Math.hypot(ex,ez);
-      if(dd>70){c.x=tx;c.z=tz;ex=ez=0;dd=0;}
-      if(!c.go&&dd>(c.a.moth?.6:2.4))c.go=true;else if(c.go&&dd<(c.a.moth?.25:.8))c.go=false;
-      var moving=c.go,sp=dd>10?13:(dd>5?10:7.5);if(c.a.moth)sp=Math.min(7,2+dd*1.6);
-      var vx=0,vz=0;
-      if(moving){vx=ex/dd*sp;vz=ez/dd*sp;}
-      var ox=c.x,oz=c.z;c.x+=vx*dt;c.z+=vz*dt;
+  function petGoal(c){
+    c.landOn=null;
+    if(c.a.moth){
+      var L=perchList();
+      if(L.length&&Math.random()<.55){var q=L[Math.floor(Math.random()*L.length)];c.goal={x:q.x,z:q.z};c.landOn=q;return;}
+    }
+    for(var k=0;k<14;k++){
+      var an=Math.random()*6.283,r=6+Math.random()*16,x=c.x+Math.sin(an)*r,z=c.z+Math.cos(an)*r;
+      if(Math.hypot(x,z)>bound-4)continue;
       if(!c.a.moth){
+        if(riverBlocked(x,z,.9))continue;
+        var bad=false;
+        for(var q2=0;q2<colliders.length;q2++){var cc=colliders[q2];if(x>cc.minx-1.4&&x<cc.maxx+1.4&&z>cc.minz-1.4&&z<cc.maxz+1.4){bad=true;break;}}
+        if(bad)continue;
+      }
+      c.goal={x:x,z:z};return;
+    }
+    c.wait=2;
+  }
+  function stepPets(dt,t){
+    pets.forEach(function(c,i){
+      var a=c.a,moving=false,vx=0,vz=0,sp=a.moth?4.5:6.5,dd=0;
+      if(c.wait>0){c.wait-=dt;if(c.wait<=0)c.goal=null;}
+      if(!c.goal&&!(c.wait>0))petGoal(c);
+      if(c.goal){
+        var ex=c.goal.x-c.x,ez=c.goal.z-c.z;dd=Math.hypot(ex,ez);
+        if(a.moth)sp=Math.min(5,2+dd*1.2);
+        if(dd<(a.moth?.25:.6)){
+          c.goal=null;
+          c.wait=c.landOn?5+Math.random()*6:(a.moth?1+Math.random()*3:(Math.random()<.3?26+Math.random()*24:4+Math.random()*10));
+        }else{moving=true;vx=ex/dd*sp;vz=ez/dd*sp;}
+      }
+      var ox=c.x,oz=c.z;c.x+=vx*dt;c.z+=vz*dt;
+      if(!a.moth){
         if(riverBlocked(c.x,c.z,.3)){c.x=ox;c.z=oz;}
         var rr=.7;
         for(var q=0;q<colliders.length;q++){
@@ -1641,20 +1661,24 @@ function create(opts){
         }
       }
       var m2=Math.hypot(c.x,c.z);if(m2>bound){c.x*=bound/m2;c.z*=bound/m2;}
+      if(moving&&Math.hypot(c.x-ox,c.z-oz)<sp*dt*.3){c.stall=(c.stall||0)+dt;if(c.stall>.7){c.goal=null;c.stall=0;c.wait=.2;}}else c.stall=0;
       if(moving){var ta=Math.atan2(vx,vz),da=ta-c.h;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;c.h+=da*Math.min(1,dt*10);c.phase+=dt*sp*1.2;c.idle=0;}
-      else{
-        c.idle+=dt;
-        var dh=Math.atan2(P.x-c.x,P.z-c.z)-c.h;while(dh>Math.PI)dh-=6.283;while(dh<-Math.PI)dh+=6.283;
-        if(c.idle<1.5||c.a.moth)c.h+=dh*Math.min(1,dt*3);
-      }
-      var a=c.a,sw=moving?Math.sin(c.phase)*.75:0;
+      else c.idle+=dt;
+      var sw=moving?Math.sin(c.phase)*.75:0;
       if(a.moth){
-        var tgtH=2+Math.sin(t*1.7+i)*.2+(moving?.3:0);c.mh+=(tgtH-c.mh)*Math.min(1,dt*4);
-        var fl=.12+.75*Math.sin(t*24+i);
-        a.wings.forEach(function(w){w.outer.rotation.z=w.s*fl;w.wi.rotation.y=w.s*(moving?.32:.05);});
-        a.inner.rotation.x=moving?.22:-.32;a.abd.rotation.x=(moving?.05:.5)+Math.sin(t*3)*.02;
-        a.prob.scale.y=.001;a.ants.forEach(function(ag){var s2=ag.userData.s;ag.rotation.x=.95;ag.rotation.z=-s2*(.55+Math.sin(t*2+s2)*.04);});
-        a.legs.forEach(function(lg){lg.rotation.x=1.15;lg.rotation.z=-lg.userData.s*.15;});
+        var landed=!c.goal&&!!c.landOn&&c.wait>0&&dd<1;
+        landed=!c.goal&&!!c.landOn&&c.wait>0;
+        var tgtH=landed?(c.landOn.y+.25):(2+Math.sin(t*1.7+i)*.2+(moving?.3:0));
+        c.mh+=(tgtH-c.mh)*Math.min(1,dt*(landed?3:4));
+        c.fold=(c.fold||0)+((landed?.9:0)-(c.fold||0))*Math.min(1,dt*(landed?4:8));
+        var fo=c.fold,fl=landed?.06*Math.sin(t*2.1):.12+.75*Math.sin(t*24+i);
+        a.wings.forEach(function(w){w.outer.rotation.z=w.s*(-.55*fo+fl*(1-fo)+fl*.3*fo);w.wi.rotation.y=w.s*(fo*1.45+(1-fo)*(moving?.32:.05));});
+        a.inner.rotation.x=landed?.2:(moving?.22:-.32);a.abd.rotation.x=(landed?.15:(moving?.05:.5))+Math.sin(t*3)*.02;
+        a.head.rotation.x=landed?.5:0;
+        c.feed=(c.feed||0)+((landed?1:0)-(c.feed||0))*Math.min(1,dt*2.5);
+        a.prob.scale.y=Math.max(.001,c.feed*1.1);a.prob.rotation.x=.9;
+        a.ants.forEach(function(ag){var s2=ag.userData.s;ag.rotation.x=.95;ag.rotation.z=-s2*(.55+Math.sin(t*2+s2)*.04);});
+        a.legs.forEach(function(lg){var ii=lg.userData.i;lg.rotation.x=landed?(.3+(ii-1)*.3):1.15;lg.rotation.z=-lg.userData.s*(landed?.35:.15);});
         a.sh.position.y=(.1-c.mh)/a.scl;var sc=Math.max(.45,1-c.mh*.12);a.sh.scale.set(1.3*sc,1.5*sc,1);a.sh.material.opacity=.26*sc;
         a.group.position.set(c.x,c.mh,c.z);a.group.rotation.y=c.h;return;
       }
@@ -1875,7 +1899,7 @@ function create(opts){
     setAvatar:setAvatar,
     getAvatar:function(){return avatarKey;},
     setAnimals:function(keys,ctrl){if(!DOGS[ctrl])return;if(ctrl!==avatarKey)setAvatar(ctrl);syncPets((keys||[]).filter(function(k){return k!==ctrl;}));},
-    getAnimals:function(){return {ctrl:avatarKey,pets:pets.map(function(c){return c.key;})};},
+    getAnimals:function(){return {ctrl:avatarKey,pets:pets.map(function(c){return c.key;}),pos:pets.map(function(c){return [Math.round(c.x),Math.round(c.z),c.goal?1:0,Math.round(c.idle)];})};},
     setTime:function(m){modeSel=(m==='day'||m==='dusk'||m==='night')?m:'auto';applyMode();},
     getTime:function(){return {sel:modeSel,mode:modeName};},
     setSeason:function(m){seasonSel=(m==='spring'||m==='summer'||m==='autumn'||m==='winter')?m:'auto';layout(lastItems);dressVillagers();},
