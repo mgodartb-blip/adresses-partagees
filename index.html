@@ -389,6 +389,8 @@ body.on-miles #view-miles .panel,body.on-miles #view-miles .card,body.on-miles #
 
 <script src="lib/three.min.js"></script>
 <script src="world.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (function(){
 'use strict';
@@ -852,7 +854,26 @@ if(c&&typeof c.use==='function'){
     return Promise.resolve(u.id()).then(function(i){uid=i;});
   }).catch(function(){}).then(function(){try{fillBy();}catch(x){}});
 }
-if(!c||typeof c.use!=='function'){goMemory();}
+var FB_CONFIG={apiKey:"AIzaSyBDeSBKXYoB1x4H3d4nIzfeK35IEK7Qs4k",authDomain:"adresses-partagees.firebaseapp.com",projectId:"adresses-partagees",storageBucket:"adresses-partagees.firebasestorage.app",messagingSenderId:"100039852417",appId:"1:100039852417:web:33ae5b6c137ec2ad27a880"};
+function startFirebase(){
+  try{
+    if(!window.firebase||!firebase.firestore) return false;
+    if(!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+    db=firebase.firestore();mode='db';banner('');
+    subscribe('adresses');subscribe('persos');
+    /* première utilisation : on met les habitants d'origine dans la base, une seule fois */
+    db.doc('meta/init').get().then(function(m){
+      if(m.exists) return;
+      return db.collection('persos').get().then(function(q){
+        if(!q.empty) return db.doc('meta/init').set({done:true});
+        return Promise.all(DEFAULT_PERSOS.map(function(p){var d=stripId(p);return db.doc('persos/'+p.id).set(d);}))
+          .then(function(){return db.doc('meta/init').set({done:true});});
+      });
+    }).catch(function(){});
+    return true;
+  }catch(e){return false;}
+}
+if(!c||typeof c.use!=='function'){if(!startFirebase()) goMemory();}
 else{
   var slow=setTimeout(function(){banner('Connexion à la base en cours… les données peuvent tarder à apparaître.');},10000);
   c.use('db').then(function(d){

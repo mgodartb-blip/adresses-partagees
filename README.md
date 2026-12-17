@@ -9,5 +9,18 @@ Un village 3D style Animal Crossing : une liste d'adresses par catégories (rest
 ## Publier sur GitHub Pages
 Réglages du dépôt → Pages → Source : branche `main`, dossier `/ (root)`.
 
-## Important
-Cette page a été créée dans Claude, où elle utilisait une base de données partagée. Hors de Claude, elle fonctionne en « mode mémoire » : le monde 3D, les animaux et les animations marchent, mais les adresses et les habitants ajoutés ne sont ni enregistrés ni partagés entre visiteurs. Pour les garder, il faut brancher un vrai service de base de données (Supabase, Firebase…).
+## Base de données (Firebase / Firestore)
+La page utilise Firestore (projet `adresses-partagees`) : adresses et habitants sont partagés en direct entre tous les visiteurs. Si Firebase est injoignable, elle bascule en « mode mémoire » (données gardées dans le navigateur seulement).
+
+Règles de sécurité à coller dans Firestore → Règles :
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /adresses/{id} { allow read, write: if true; }
+    match /persos/{id}   { allow read, write: if true; }
+    match /meta/{id}     { allow read, create: if true; }
+  }
+}
+```
