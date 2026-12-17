@@ -442,6 +442,9 @@ function everyLabel(p){
 }
 
 /* ---------- données ---------- */
+var DEFAULT_PERSOS=[{"accent":"#e0709a","beard":"","coat":"#e8dcc0","createdAt":"2026-12-16T09:00:01.000Z","dress":false,"fx":{"bottle":true,"broom":false,"knit":true,"lava":false},"glasses":false,"hair":"#a87c48","name":"Pauline","pants":"#86a6cc","say":["Je ramène du pop-corn","Burn the patriarchy !!!","FOURMISAAAANDRE","Fucking men","On va manger des ramen ?"],"skin":"#f6d3b8","style":"pauline","surprise":null,"to":[{"lines":["Beauté de mes jours et de mes nuits","That’s my beautiful girl","Je t’adore","Bloubloublou"],"who":"Juliette"},{"lines":["Elle est pas trop belle Juliette ?","Tu as écouté cet album ?","Je suis heureuse d’être ton amie","On pousse des hommes problématiques dans la lave ?"],"who":"Manon"}],"top":"#f3ead2","walk":"","id":"p-pauline"},{"accent":"#6a8fd0","beard":"","coat":"#3a3a4a","createdAt":"2026-12-16T09:00:02.000Z","dress":false,"fx":{"broom":true,"lava":false,"sparkle":true},"glasses":false,"hair":"#2b1d1b","name":"Juliette","pants":"#7f9fc8","say":["Où est-ce qu’on est ?","Je suis perdue !","Voici le bulletin météo du jour...","FONDUUUUUUUE"],"skin":"#f2cdb0","style":"juliette","surprise":null,"to":[{"lines":["Je t’aime","Pauline est la trad wife du couple"],"who":"Pauline"}],"top":"#2a2a33","walk":"Pauline","id":"p-juliette"},{"accent":"#c4a46a","beard":"#7a4a2a","coat":"#b89c78","createdAt":"2026-12-16T09:00:03.000Z","dress":false,"fx":{"blazer":true},"glasses":true,"hair":"#5a3b26","name":"Alexis","pants":"#cdbf9f","say":[],"skin":"#f0cba8","style":"alexis","surprise":{"line":"Kestufou ?!","who":"Manon"},"to":[{"lines":["Chacun chez soi ?"],"who":"Juliette"},{"lines":["Chacun chez soi ?"],"who":"Pauline"},{"lines":["Coucou ma femme de Pacs","Coucou ma chérie"],"who":"Manon"}],"top":"#d9c9a8","walk":"","id":"p-alexis"},{"accent":"#7a5ac4","beard":"","coat":"#2f3a3a","createdAt":"2026-12-16T09:00:04.000Z","dress":false,"fx":{"lotus":true},"glasses":false,"hair":"#3a2a26","name":"Manon","pants":"#3a3a46","say":[],"skin":"#e3b48e","style":"manon","surprise":null,"to":[{"lines":["Coucou doudou !","Tu as des fesses à croquer","Je peux te manger ?","T’en as pensé quoi de ce film ?","On va à ce concert ? C’est du death métal ambient un peu prog tu sais..."],"who":"Alexis"},{"lines":["Tu as écouté cet album ?","Quel verre as-tu volé cette fois-ci ?","On va à ce concert ?"],"who":"Pauline"}],"top":"#23232a","walk":"Alexis","id":"p-manon"}];
+function lsGet(k){try{var v=JSON.parse(localStorage.getItem('adrpart-'+k));return Array.isArray(v)?v:null;}catch(x){return null;}}
+function lsSet(k){try{localStorage.setItem('adrpart-'+k,JSON.stringify(state[k]));}catch(x){}}
 async function put(col,id,data){
   if(mode==='loading'){toast('Connexion en cours, réessaie dans un instant.');return false;}
   if(mode==='db'){
@@ -450,7 +453,7 @@ async function put(col,id,data){
   }
   var rec=Object.assign({id:id},data), i=state[col].findIndex(function(x){return x.id===id;});
   if(i>=0) state[col][i]=rec; else state[col].push(rec);
-  render(col);return true;
+  lsSet(col);render(col);return true;
 }
 async function del(col,id){
   if(mode==='loading'){toast('Connexion en cours, réessaie dans un instant.');return false;}
@@ -458,7 +461,7 @@ async function del(col,id){
     try{await db.doc(col+'/'+id).delete();return true;}
     catch(e){toast('Suppression impossible ('+(e&&e.code?e.code:'erreur')+'). Réessaie.');return false;}
   }
-  state[col]=state[col].filter(function(x){return x.id!==id;});render(col);return true;
+  state[col]=state[col].filter(function(x){return x.id!==id;});lsSet(col);render(col);return true;
 }
 function subscribe(col){
   var t=setTimeout(function(){banner('La base met du temps à répondre. Ce que tu vois peut ne pas être à jour.');},10000);
@@ -475,8 +478,10 @@ function subscribe(col){
 }
 function goMemory(){
   mode='memory';loaded.adresses=true;loaded.persos=true;
-  banner("Sauvegarde indisponible dans cette vue : tes changements restent seulement dans cette page et disparaîtront à la fermeture.");
-  renderAdr();
+  state.adresses=lsGet('adresses')||[];
+  state.persos=lsGet('persos')||JSON.parse(JSON.stringify(DEFAULT_PERSOS));
+  banner("Version hors Claude : tes ajouts sont gardés dans ce navigateur seulement (ni partagés, ni synchronisés).");
+  renderAdr();renderPeople();pushPeople();
 }
 
 /* ---------- vue unique ---------- */
