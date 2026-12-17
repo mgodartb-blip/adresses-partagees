@@ -352,7 +352,8 @@ body.on-miles #view-miles .panel,body.on-miles #view-miles .card,body.on-miles #
     </div>
     <div id="adr-world">
       <div class="world-bar">
-        <div class="field"><label>Qui tu diriges</label><div class="chips" id="world-dogs" role="group" aria-label="Chien à diriger"></div></div>
+        <div class="field"><label>Qui est dans le village</label><div class="chips" id="world-dogs" role="group" aria-label="Animaux présents"></div></div>
+        <div class="field" id="ctrl-field"><label>Qui tu diriges</label><div class="chips" id="world-ctrl" role="group" aria-label="Animal à diriger"></div></div>
         <div class="field"><label for="world-goto">Aller à</label><select id="world-goto"></select></div>
         <div class="field"><label>Moment</label><div class="chips" id="world-time" role="group" aria-label="Moment de la journée"></div></div>
         <div class="field"><label>Saison</label><div class="chips" id="world-season" role="group" aria-label="Saison"></div></div>
@@ -627,8 +628,10 @@ $('#adr-sort').addEventListener('change',function(e){ui.sort=e.target.value;rend
 
 
 /* ---------- MONDE 3D DES ADRESSES ---------- */
-var W={api:null,sig:'',avatar:'miles',time:'auto',wx:'auto',season:'auto',failed:false};
+var W={api:null,sig:'',avatar:'miles',sel:null,time:'auto',wx:'auto',season:'auto',failed:false};
 try{var sv=localStorage.getItem('cockpit-world-dog'); if(sv&&/^(miles|magnum|snow|nimbus|philae)$/.test(sv)) W.avatar=sv;}catch(x){}
+try{var ss=JSON.parse(localStorage.getItem('cockpit-world-sel')||'null'); if(Array.isArray(ss)) W.sel=ss.filter(function(k){return /^(miles|magnum|snow|nimbus|philae)$/.test(k);});}catch(x){}
+if(!W.sel||!W.sel.length) W.sel=[W.avatar]; if(W.sel.indexOf(W.avatar)<0) W.sel.unshift(W.avatar);
 try{var st=localStorage.getItem('cockpit-world-time'); if(st&&/^(auto|day|dusk|night)$/.test(st)) W.time=st;}catch(x){}
 try{var sw0=localStorage.getItem('cockpit-world-wx'); if(sw0&&/^(auto|clear|snow)$/.test(sw0)) W.wx=sw0;}catch(x){}
 try{var ss0=localStorage.getItem('cockpit-world-season'); if(ss0&&/^(auto|spring|summer|autumn|winter)$/.test(ss0)) W.season=ss0;}catch(x){}
@@ -671,6 +674,7 @@ function ensureWorld(){
       W.api=window.CockpitWorld.create({host:host,items:worldItems(),cats:CATS,avatar:W.avatar,time:W.time,weather:W.wx,season:W.season,onNear:showFiche,people:peopleDocs(),title:'Notre village'});
     }catch(x){W.api=null;}
     if(!W.api) W.failed=true;
+    else try{W.api.setAnimals(W.sel,W.avatar);}catch(x){}
   }
   if(W.failed){
     host.replaceChildren(h('p',{class:'world-off'},"Le monde 3D n'a pas pu démarrer sur cet appareil (WebGL indisponible). La liste fonctionne comme avant."));
@@ -678,13 +682,27 @@ function ensureWorld(){
   }
   return W.api;
 }
+var ANIMALS=[['miles','Miles'],['magnum','Magnum'],['snow','Snow'],['nimbus','Nimbus 🐱'],['philae','Philae 🦋']];
+function applyAnimals(){
+  try{localStorage.setItem('cockpit-world-dog',W.avatar);localStorage.setItem('cockpit-world-sel',JSON.stringify(W.sel));}catch(x){}
+  if(W.api&&W.api.setAnimals) W.api.setAnimals(W.sel,W.avatar);
+  renderDogs();
+}
 function renderDogs(){
-  var box=$('#world-dogs'); if(!box) return; box.replaceChildren();
-  [['miles','Miles'],['magnum','Magnum'],['snow','Snow'],['nimbus','Nimbus 🐱'],['philae','Philae 🦋']].forEach(function(d){
-    box.append(h('button',{class:'chip',type:'button','aria-pressed':String(W.avatar===d[0]),onclick:function(){
-      W.avatar=d[0]; try{localStorage.setItem('cockpit-world-dog',d[0]);}catch(x){}
-      if(W.api) W.api.setAvatar(d[0]); renderDogs();}},d[1]));
+  var box=$('#world-dogs'),cb=$('#world-ctrl'); if(!box) return; box.replaceChildren(); if(cb) cb.replaceChildren();
+  ANIMALS.forEach(function(d){
+    var on=W.sel.indexOf(d[0])>=0;
+    box.append(h('button',{class:'chip',type:'button','aria-pressed':String(on),onclick:function(){
+      if(on){ if(W.sel.length<2) return; W.sel=W.sel.filter(function(k){return k!==d[0];}); if(W.avatar===d[0]) W.avatar=W.sel[0]; }
+      else W.sel.push(d[0]);
+      applyAnimals();}},d[1]));
   });
+  if(cb){
+    var cf=$('#ctrl-field'); if(cf) cf.hidden=W.sel.length<2;
+    ANIMALS.filter(function(d){return W.sel.indexOf(d[0])>=0;}).forEach(function(d){
+      cb.append(h('button',{class:'chip',type:'button','aria-pressed':String(W.avatar===d[0]),onclick:function(){W.avatar=d[0];applyAnimals();}},d[1]));
+    });
+  }
 }
 function renderTime(){
   var box=$('#world-time'); if(!box) return; box.replaceChildren();
